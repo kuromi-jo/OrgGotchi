@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrgGotchi - Gamified Orgs!</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts for Pixel Art Aesthetic -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-pastel">
+
+    <!-- Navbar & Role Switcher -->
+    <nav <nav class="navbar navbar-expand-lg pixel-nav mb-4">
+        <div class="container-fluid">
+            <a class="navbar-brand text-white d-flex align-items-center" href="#">
+    <img src="logo.png" alt="OrgGotchi Logo" style="height: 40px; margin-right: 15px; image-rendering: pixelated;">
+    OrgGotchi
+</a>
+            
+            <div class="d-flex align-items-center">
+                <span class="text-white me-3" id="current-user-display">Role: Officer</span>
+                <select id="role-switcher" class="form-select pixel-input w-auto">
+                    <option value="1">Officer Joy (Admin)</option>
+                    <option value="2">Member Alice</option>
+                    <option value="3">Member Bob</option>
+                </select>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row">
+            <!-- Left Column: Dashboards -->
+            <div class="col-lg-8">
+                
+                <!-- OFFICER VIEW: Event Generator -->
+                <div id="officer-view" class="d-none">
+                    <div class="pixel-card mb-4 bg-light-blue">
+                        <h3 class="mb-3">👑 Officer Command</h3>
+                        <div class="row">
+                            <div class="col-md-6 text-center">
+                                <h5>Active Event TOTP</h5>
+                                <div id="qr-container" class="qr-box my-3">
+                                    <span id="totp-display" class="fs-2 text-danger">---</span>
+                                </div>
+                                <div class="progress pixel-progress mb-3">
+                                    <div id="totp-timer-bar" class="progress-bar bg-warning" style="width: 100%"></div>
+                                </div>
+                                <button id="btn-start-event" class="btn btn-pixel btn-primary">Start Event</button>
+                                <button id="btn-stop-event" class="btn btn-pixel btn-danger d-none">End Event</button>
+                            </div>
+                            <div class="col-md-6">
+                                <h5>Post a Task</h5>
+                                <input type="text" id="new-task-title" class="form-control pixel-input mb-2" placeholder="Task description">
+                                <input type="number" id="new-task-xp" class="form-control pixel-input mb-2" placeholder="XP Reward" min="10">
+                                <button id="btn-add-task" class="btn btn-pixel btn-success w-100">Post Task</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MEMBER VIEW: Personal Dashboard & Scanner -->
+                <div id="member-view" class="d-none">
+                    <div class="pixel-card mb-4 bg-light-pink text-center">
+                        <h3>🎒 My OrgGotchi</h3>
+                        
+                        <!-- The Mascot Display -->
+                        <div class="mascot-stage my-4 mx-auto" id="mascot-stage">
+                            <!-- Mascot injected via JS -->
+                        </div>
+                        <h5 id="mascot-status-text">Status: Happy!</h5>
+
+                        <hr class="pixel-hr">
+                        
+                        <h5>Scan Attendance</h5>
+                        <div class="input-group mb-3 w-50 mx-auto">
+                            <input type="text" id="attendance-token-input" class="form-control pixel-input" placeholder="Enter Token">
+                            <button class="btn btn-pixel btn-success" id="btn-submit-attendance">Submit</button>
+                        </div>
+                        <div id="attendance-feedback" class="text-center mt-2">
+                            <hr class="pixel-hr">
+                        
+                       <h5>🛒 Cutesy Item Shop</h5>
+                        <p class="small text-muted mb-2">Spend your XP to customize or care for your mascot!</p>
+                        <div id="shop-container" class="d-flex justify-content-center gap-2 flex-wrap pb-3">
+                            <button class="btn btn-pixel btn-info" onclick="feedMascot(15)">🍎 Feed (15 XP)</button>
+                            <button class="btn btn-pixel btn-warning" onclick="buyItem('blush', 20)">💖 Blush (20 XP)</button>
+                            <button class="btn btn-pixel btn-warning" onclick="buyItem('bow', 30)">🎀 Bow (30 XP)</button>
+                            <button class="btn btn-pixel btn-warning" onclick="buyItem('glasses', 40)">👓 Glasses (40 XP)</button>
+                            <button class="btn btn-pixel btn-warning" onclick="buyItem('hat', 50)">🎩 Top Hat (50 XP)</button>
+                            <button class="btn btn-pixel btn-warning" onclick="buyItem('stick', 100)">🪄 Stick (100 XP)</button>
+                            <button class="btn btn-pixel btn-warning" onclick="buyItem('crown', 150)">👑 Crown (150 XP)</button>
+                            <button class="btn btn-pixel btn-danger" onclick="resetMascot()">🔄 Reset<br><small class="d-block mt-2">Clear Items</small></button>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SHARED VIEW: Task Board -->
+                <div class="pixel-card mb-4 bg-light-green">
+                    <h3 class="mb-3">📋 Task Board</h3>
+                    <div id="task-list" class="row g-3">
+                        <!-- Tasks dynamically rendered here -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Column: Leaderboard -->
+            <div class="col-lg-4">
+                <div class="pixel-card bg-light-yellow">
+                    <h3 class="mb-3 text-center">🏆 Leaderboard</h3>
+                    <div id="leaderboard-list" class="d-flex flex-column gap-2">
+                        <!-- Leaderboard dynamically rendered here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="appToast" class="toast align-items-center text-white border-0 pixel-card" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body" id="toastMessage" style="font-size: 10px;"></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

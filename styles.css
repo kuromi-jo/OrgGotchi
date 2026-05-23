@@ -1,0 +1,301 @@
+/* Pixel Art & Global Theme */
+body {
+    font-family: 'Press Start 2P', cursive;
+    background-color: #f4f4f9;
+    background-image: radial-gradient(#d3d3ea 20%, transparent 20%);
+    background-size: 20px 20px;
+    font-size: 12px;
+}
+
+h1, h2, h3, h4, h5 {
+    line-height: 1.5;
+}
+
+/* Custom Cutesy Colors */
+.bg-light-blue { background-color: #cce7ff; }
+.bg-light-pink { background-color: #ffcce6; }
+.bg-light-green { background-color: #ccffcc; }
+.bg-light-yellow { background-color: #fff5cc; }
+
+/* Pixel UI Components */
+.pixel-nav {
+    background-color: #ff6b6b;
+    border-bottom: 4px solid #c92a2a;
+    box-shadow: 0 4px 0 #000;
+}
+
+.pixel-card {
+    border: 4px solid #000;
+    border-radius: 0;
+    padding: 20px;
+    box-shadow: 6px 6px 0 #000;
+    margin-bottom: 20px;
+}
+
+.btn-pixel {
+    border: 4px solid #000;
+    border-radius: 0;
+    box-shadow: 4px 4px 0 #000;
+    font-size: 10px;
+    padding: 10px;
+    text-transform: uppercase;
+}
+
+.btn-pixel:active {
+    transform: translate(4px, 4px);
+    box-shadow: none;
+}
+
+.pixel-input {
+    border: 4px solid #000;
+    border-radius: 0;
+    font-size: 12px;
+    font-family: 'Press Start 2P', cursive;
+}
+
+.pixel-input:focus {
+    box-shadow: 4px 4px 0 #000;
+    outline: none;
+    border-color: #000;
+}
+
+.pixel-hr {
+    border-top: 4px dashed #000;
+    opacity: 1;
+}
+
+.pixel-progress {
+    height: 20px;
+    border: 4px solid #000;
+    border-radius: 0;
+    background-color: #fff;
+}
+
+/* TOTP QR Box */
+.qr-box {
+    width: 150px;
+    height: 150px;
+    background: #fff;
+    border: 4px solid #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    position: relative;
+    background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), 
+                      linear-gradient(-45deg, #ccc 25%, transparent 25%), 
+                      linear-gradient(45deg, transparent 75%, #ccc 75%), 
+                      linear-gradient(-45deg, transparent 75%, #ccc 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+
+.qr-box span {
+    background: #fff;
+    padding: 5px;
+    border: 2px solid #000;
+}
+
+/* Pure CSS Pixel Art Mascot */
+.mascot-stage {
+    width: 100px;
+    height: 100px;
+    position: relative;
+    background-color: #fff;
+    border: 4px solid #000;
+    box-shadow: inset 0 -20px 0 #a3e635; /* Grass */
+}
+
+.mascot-base {
+    width: 40px;
+    height: 40px;
+    background-color: #facc15;
+    position: absolute;
+    bottom: 20px;
+    left: 26px;
+    border: 4px solid #000;
+    transition: all 0.3s;
+}
+
+/* Mascot States */
+.mascot-eyes {
+    position: absolute;
+    top: 10px;
+    left: 4px;
+    width: 6px;
+    height: 6px;
+    background: #000;
+    box-shadow: 18px 0 0 #000; /* Second eye */
+}
+
+.mascot-mouth {
+    position: absolute;
+    top: 22px;
+    left: 12px;
+    width: 8px;
+    height: 4px;
+    background: #000;
+}
+
+.mascot-sad .mascot-base {
+    background-color: #9ca3af; /* Gray/Sad */
+}
+.mascot-sad .mascot-mouth {
+    height: 4px;
+    top: 24px;
+    border-radius: 4px 4px 0 0;
+}
+.mascot-sad .mascot-eyes {
+    height: 2px; /* Sleepy eyes */
+    top: 12px;
+}
+
+/* Accessories (Unlocked via XP) */
+.acc-hat {
+    position: absolute;
+    top: -16px;
+    left: -4px;
+    width: 40px;
+    height: 16px;
+    background: #ef4444;
+    border: 4px solid #000;
+    border-radius: 8px 8px 0 0;
+    display: none;
+}
+
+.acc-stick {
+    position: absolute;
+    top: 10px;
+    right: -16px;
+    width: 4px;
+    height: 24px;
+    background: #8b5a2b;
+    border: 2px solid #000;
+    display: none;
+    transform: rotate(20deg);
+}
+
+/* NEW CUTESY ACCESSORIES */
+.acc-bow {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 10px;
+    height: 10px;
+    background: #ff69b4;
+    border: 2px solid #000;
+    display: none;
+}
+.acc-bow::before, .acc-bow::after {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: #ff69b4;
+    border: 2px solid #000;
+    top: -1px;
+}
+.acc-bow::before { left: -8px; }
+.acc-bow::after { right: -8px; }
+
+.acc-blush {
+    position: absolute;
+    top: 16px;
+    left: 2px;
+    width: 6px;
+    height: 4px;
+    background: #ffb6c1;
+    display: none;
+    box-shadow: 22px 0 0 #ffb6c1; /* Duplicates for the right cheek */
+}
+
+.acc-glasses {
+    position: absolute;
+    top: 8px;
+    left: 0px;
+    width: 14px;
+    height: 10px;
+    border: 2px solid #000;
+    background: transparent;
+    display: none;
+    box-shadow: 18px 0 0 0 transparent, 18px 0 0 2px #000;
+}
+.acc-glasses::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 12px;
+    width: 6px;
+    height: 2px;
+    background: #000; /* Bridge of the glasses */
+}
+
+.acc-crown {
+    position: absolute;
+    top: -14px;
+    left: 8px;
+    width: 16px;
+    height: 10px;
+    background: #ffd700;
+    border: 2px solid #000;
+    border-bottom: 0;
+    display: none;
+}
+.acc-crown::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 4px;
+    width: 4px;
+    height: 4px;
+    background: #ffd700;
+    border: 2px solid #000;
+}
+
+/* Show accessories via classes */
+.has-hat .acc-hat { display: block; }
+.has-stick .acc-stick { display: block; }
+.has-bow .acc-bow { display: block; }
+.has-blush .acc-blush { display: block; }
+.has-glasses .acc-glasses { display: block; }
+.has-crown .acc-crown { display: block; }
+
+/* Leaderboard Specific */
+.leaderboard-item {
+    border: 4px solid #000;
+    background: #fff;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.mini-mascot-container {
+    transform: scale(0.5);
+    transform-origin: left center;
+    width: 60px; /* Scaled down space */
+    height: 50px;
+}
+
+/* Accessibility: Distinct focus rings for keyboard users */
+button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 4px solid #3b82f6 !important;
+    outline-offset: 2px;
+}
+
+/* Mobile Responsiveness for Shop and Task Layouts */
+@media (max-width: 768px) {
+    #shop-container {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .btn-pixel {
+        width: 100%;
+        margin-bottom: 8px;
+    }
+    
+    .mascot-stage {
+        transform: scale(0.8);
+    }
+}
