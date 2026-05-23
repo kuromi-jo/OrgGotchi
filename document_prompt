@@ -1,0 +1,27 @@
+Role: Act as a Senior Technical Lead and Documentation Specialist.
+
+Task: Create a comprehensive Technical Specification and Implementation Guide for OrgGotchi, a student organization attendance and gamification platform.
+
+Project Context:
+
+OrgGotchi uses gamification to solve attendance and participation gaps. The system features a simulated TOTP attendance system, a task dashboard, and a virtual mascot system.
+• Tech Stack: Pure HTML5, CSS3, Vanilla JavaScript (ES6+), and Bootstrap (No frameworks, no backend).
+• Data Handling: Entirely client-side via JavaScript objects and localStorage.
+• Aesthetic: Fun, cutesy, pixel-art.
+
+Please generate documentation structured as follows:
+
+1. Architecture Overview: Explain the decision-making for a client-side-only architecture. Detail how localStorage will serve as the "database" and how the global state will be managed across different views (Officer vs. Member).
+2. Data Schema Definition: Define the JSON structures for:
+• Users (Roles, XP, Mascot state, Attendance history).
+• Tasks (Status, assignee, XP value).
+• Events (TOTP tokens, active status).
+
+1. Core Logic Specifications:
+• TOTP Simulation: Document the logic for the 15-second setInterval token generator and the matching validation process.
+• State Management: Describe the functions needed to "feed" the mascot based on attendance, and how Array.prototype.sort() and filter() will be used to generate the leaderboard.
+• Role-Based Access: Explain how the UI will toggle between "Officer" and "Member" views for the prototype demo.
+
+1. UI/UX Component Map: Outline how to use Bootstrap to build the Dashboard, Attendance Scanner, and Mascot display area. Specify the requirements for the pixel-art asset integration.
+2. Implementation Roadmap: Provide a step-by-step guide on how to build this in the correct order, starting from data structures to final UI deployment.
+Tone & Style: Maintain a professional, clear, and actionable tone. Use tables for data structures, bullet points for logic flows, and bold headers for readability. Ensure the guide is suitable for a developer to follow while implementing the project.
