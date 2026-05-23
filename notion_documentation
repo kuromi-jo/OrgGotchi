@@ -1,0 +1,701 @@
+<aside>
+<img src="/icons/star_yellow.svg" alt="/icons/star_yellow.svg" width="40px" />
+
+**OrgGotchi** is a student organization attendance + participation gamification prototype built with **HTML5 + CSS3 + Vanilla JS (ES6+) + Bootstrap**, with all data stored locally in `localStorage` (no backend).
+
+</aside>
+
+---
+
+## 1) Architecture Overview
+
+### 1.1 Goals & constraints
+
+- **Zero backend**: runs entirely in the browser for easy classroom/demo deployment.
+- **Fast iteration**: pure JS objects + `localStorage` enables rapid prototyping.
+- **Offline-friendly**: works without network (after initial load).
+- **Role-based demo**: the same build can simulate both **Officer** and **Member** flows.
+
+### 1.2 Why client-side-only?
+
+**Decision rationale**
+
+- **Simplicity**: no server hosting, authentication, or database setup.
+- **Portability**: can be distributed as a ZIP or hosted on GitHub Pages.
+- **Predictability**: consistent environment (browser) for scoring/gamification logic.
+
+**Trade-offs (accepted for prototype)**
+
+- `localStorage` is per-browser and easy to clear.
+- Not secure against tampering.
+- Not multi-device / multi-user real-time.
+
+### 1.3 `localStorage` as the “database”
+
+**Storage model**
+
+- Store a single top-level object under one key (recommended):
+    - Key: `orggotchi:v1`
+    - Value: JSON string of the entire app state.
+
+**Benefits**
+
+- One read at app start, one write per mutation (with debouncing).
+- Simplifies migration/versioning (`v1`, `v2`, etc.).
+
+**Persistence functions (spec)**
+
+```jsx
+const STORAGE_KEY = "orggotchi:v1";
+
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return createInitialState();
+  try { return JSON.parse(raw); }
+  catch { return createInitialState(); }
+}
+
+function saveState(state) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+```
+
+### 1.4 Global state management (Officer vs. Member)
+
+Use a **single in-memory state** object with explicit mutation helpers.
+
+**Recommended state flow**
+
+- App boot:
+    1. `state = loadState()`
+    2. `bootstrapSession(state)` (ensure defaults)
+    3. `renderApp(state)`
+- Any user action:
+    1. Call a **single-purpose action** (e.g., `markAttendance(token)`).
+    2. Action updates state via pure functions (or controlled mutation).
+    3. Call `saveState(state)`
+    4. Call `renderApp(state)` (or partial re-render)
+
+**Session (non-persisted) vs. persisted state**
+
+- Persisted (`localStorage`): users, tasks, events, attendance, mascot stats.
+- Session-only (`window.__session`): active screen, currently selected user, “demo role”, UI filters.
+
+**Role switching for demo**
+
+- Store `sessionRole` in `sessionStorage` (or in-memory) to avoid permanently altering users:
+    - `sessionStorage.setItem("orggotchi:demoRole", "OFFICER" | "MEMBER")`
+
+---
+
+## 2) Data Schema Definition (JSON)
+
+### 2.1 Top-level app state
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `meta` | object | Versioning, timestamps, migration info |
+| `users` | object (map) | All users keyed by `userId` |
+| `tasks` | object (map) | All tasks keyed by `taskId` |
+| `events` | object (map) | All attendance events keyed by `eventId` |
+| `attendanceLogs` | array | Append-only log of attendance scans (audit + leaderboard) |
+
+**Example**
+
+```json
+{
+  "meta": { "schemaVersion": 1, "createdAt": "2026-05-23T00:00:00Z", "updatedAt": "2026-05-23T00:00:00Z" },
+  "users": {},
+  "tasks": {},
+  "events": {},
+  "attendanceLogs": []
+}
+```
+
+### 2.2 `Users` schema
+
+**Design notes**
+
+- Users accumulate **XP** from attendance + tasks.
+- Mascot state is derived from engagement and decays over time (optional), but store enough to render it consistently.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | Yes | Stable user identifier (e.g., `U-0001`) |
+| `displayName` | string | Yes | Name shown on leaderboard |
+| `role` | string enum | Yes | `"OFFICER"` | `"MEMBER"` |
+| `xp` | number | Yes | Total XP |
+| `level` | number | Yes | Computed or stored (recommended computed) |
+| `mascot` | object | Yes | Mascot status and visuals |
+| `attendanceHistory` | array | Yes | Per-user attendance records |
+
+**Mascot object**
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `species` | string | Mascot variant (e.g., `"cat"`, `"slime"`, `"tama"`) |
+| `mood` | string enum | `"HAPPY"` | `"NEUTRAL"` | `"HUNGRY"` | `"SAD"` |
+| `hunger` | number | 0..100, higher = more hungry |
+| `lastFedAt` | string (ISO) | Last time engagement-fed the mascot |
+| `spriteKey` | string | Maps to pixel-art asset filename |
+
+**Attendance history entry**
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `eventId` | string | Event attended |
+| `token` | string | Token submitted (for audit) |
+| `timestamp` | string (ISO) | When attendance was recorded |
+| `xpAwarded` | number | XP earned for the scan |
+| `valid` | boolean | Whether it matched active token |
+
+**User example**
+
+```json
+{
+  "id": "U-0001",
+  "displayName": "A. Student",
+  "role": "MEMBER",
+  "xp": 120,
+  "level": 3,
+  "mascot": {
+    "species": "slime",
+    "mood": "HAPPY",
+    "hunger": 20,
+    "lastFedAt": "2026-05-23T05:00:00Z",
+    "spriteKey": "slime_happy_1"
+  },
+  "attendanceHistory": [
+    { "eventId": "E-100", "token": "482913", "timestamp": "2026-05-23T05:10:00Z", "xpAwarded": 10, "valid": true }
+  ]
+}
+```
+
+### 2.3 `Tasks` schema
+
+**Task rules (prototype)**
+
+- Officers create tasks and assign to members.
+- Completing tasks awards XP.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | Yes | `T-0001` |
+| `title` | string | Yes | Task name |
+| `description` | string | No | Optional details |
+| `status` | string enum | Yes | `"TODO"` | `"IN_PROGRESS"` | `"DONE"` |
+| `assigneeUserId` | string | No | User assigned (null = unassigned) |
+| `xpValue` | number | Yes | XP awarded on completion |
+| `createdAt` | string (ISO) | Yes | Creation time |
+| `completedAt` | string (ISO) | null | Yes | Completion time |
+
+**Task example**
+
+```json
+{
+  "id": "T-0007",
+  "title": "Bring attendance sheet",
+  "description": "Prepare and bring the printed sheet to the meeting",
+  "status": "DONE",
+  "assigneeUserId": "U-0001",
+  "xpValue": 15,
+  "createdAt": "2026-05-23T01:00:00Z",
+  "completedAt": "2026-05-23T04:00:00Z"
+}
+```
+
+### 2.4 `Events` schema (TOTP simulation)
+
+Events represent attendance sessions created by officers.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | Yes | `E-0100` |
+| `name` | string | Yes | Event title |
+| `active` | boolean | Yes | Whether scanning is allowed |
+| `tokenPolicy` | object | Yes | Token rules (interval, length, XP) |
+| `currentToken` | string | Yes | Currently displayed token |
+| `tokenExpiresAt` | string (ISO) | Yes | When `currentToken` rotates |
+| `startedAt` | string (ISO) | Yes | Start time |
+| `endedAt` | string (ISO) | null | Yes | End time |
+
+**Token policy object**
+
+- `intervalMs`: `15000` (15 seconds)
+- `digits`: `6` (e.g., `"482913"`)
+- `attendanceXp`: XP for a valid scan
+
+**Event example**
+
+```json
+{
+  "id": "E-0100",
+  "name": "General Assembly #1",
+  "active": true,
+  "tokenPolicy": { "intervalMs": 15000, "digits": 6, "attendanceXp": 10 },
+  "currentToken": "482913",
+  "tokenExpiresAt": "2026-05-23T05:10:15Z",
+  "startedAt": "2026-05-23T05:00:00Z",
+  "endedAt": null
+}
+```
+
+### 2.5 Attendance log schema (audit + leaderboard)
+
+Append-only log, independent from per-user history.
+
+```json
+{
+  "id": "AL-000001",
+  "eventId": "E-0100",
+  "userId": "U-0001",
+  "submittedToken": "482913",
+  "valid": true,
+  "timestamp": "2026-05-23T05:10:00Z",
+  "xpAwarded": 10
+}
+```
+
+---
+
+## 3) Core Logic Specifications
+
+### 3.1 TOTP Simulation (15-second token generator)
+
+This is a **simulation**, not a cryptographic TOTP implementation.
+
+**Officer-side requirements**
+
+- When an event is active:
+    - Generate a new numeric token every **15 seconds**.
+    - Display token + countdown timer.
+    - Store `currentToken` and `tokenExpiresAt` in state for validation.
+
+**Token generation (spec)**
+
+- Digits: 6
+- Format: zero-padded
+- Source: `Math.random()` (sufficient for prototype)
+
+```jsx
+function generateToken(digits = 6) {
+  const max = Math.pow(10, digits);
+  return String(Math.floor(Math.random() * max)).padStart(digits, "0");
+}
+```
+
+**Interval loop (spec)**
+
+```jsx
+let tokenIntervalId = null;
+
+function startTokenRotation(eventId) {
+  stopTokenRotation();
+  rotateTokenNow(eventId);
+  tokenIntervalId = setInterval(() => rotateTokenNow(eventId), 15000);
+}
+
+function stopTokenRotation() {
+  if (tokenIntervalId) clearInterval(tokenIntervalId);
+  tokenIntervalId = null;
+}
+
+function rotateTokenNow(eventId) {
+  const ev = state.events[eventId];
+  if (!ev || !ev.active) return;
+
+  const now = new Date();
+  ev.currentToken = generateToken(ev.tokenPolicy.digits);
+  ev.tokenExpiresAt = new Date(now.getTime() + ev.tokenPolicy.intervalMs).toISOString();
+  state.meta.updatedAt = now.toISOString();
+  saveState(state);
+  renderOfficerEventPanel(ev);
+}
+```
+
+**Member-side validation flow**
+
+- Input: `submittedToken` (from member)
+- Validation:
+    1. Find active event (or event selected)
+    2. `submittedToken === event.currentToken`
+    3. Ensure `event.active === true` and `now < tokenExpiresAt` (optional strictness)
+    4. If valid:
+        - award XP
+        - feed mascot
+        - append logs
+
+**Validation pseudo-flow**
+
+- `normalizeToken()` trims and ensures digits.
+- Reject empty or incorrect length.
+- Only allow one valid scan per user per event (recommended).
+
+```jsx
+function validateAttendance({ eventId, userId, submittedToken }) {
+  const ev = state.events[eventId];
+  if (!ev || !ev.active) return { ok: false, reason: "Event not active" };
+
+  const token = String(submittedToken).trim();
+  if (token.length !== ev.tokenPolicy.digits) return { ok: false, reason: "Invalid format" };
+
+  const ok = token === ev.currentToken;
+  if (!ok) return { ok: false, reason: "Token mismatch" };
+
+  // optional: prevent duplicate attendance
+  const already = state.attendanceLogs.some(l => l.eventId === eventId && l.userId === userId && l.valid);
+  if (already) return { ok: false, reason: "Already checked in" };
+
+  return { ok: true };
+}
+```
+
+### 3.2 State management: XP + mascot feeding
+
+**XP rules (example policy)**
+
+- Valid attendance: +10 XP (from `event.tokenPolicy.attendanceXp`)
+- Task completion: +`task.xpValue`
+
+**Level calculation (recommended computed)**
+
+- `level = Math.floor(xp / 50) + 1` (example)
+
+**Feeding mascot logic (spec)**
+
+- “Feed” occurs on:
+    - valid attendance
+    - completed task
+- Effects:
+    - decrease hunger by N (clamp 0..100)
+    - set mood based on hunger thresholds
+    - update `lastFedAt`
+
+```jsx
+function feedMascot(user, amount = 20) {
+  user.mascot.hunger = clamp(user.mascot.hunger - amount, 0, 100);
+  user.mascot.lastFedAt = new Date().toISOString();
+  user.mascot.mood = moodFromHunger(user.mascot.hunger);
+}
+
+function moodFromHunger(h) {
+  if (h <= 25) return "HAPPY";
+  if (h <= 55) return "NEUTRAL";
+  if (h <= 80) return "HUNGRY";
+  return "SAD";
+}
+```
+
+**Optional decay (prototype-friendly)**
+
+On app boot or once per minute:
+
+- Increase hunger based on time since `lastFedAt`.
+
+### 3.3 Leaderboard generation (`sort`, `filter`)
+
+**Requirements**
+
+- Leaderboard shows members ordered by:
+    1. XP (descending)
+    2. Name (ascending, tie-break)
+
+**Implementation (spec)**
+
+```jsx
+function getLeaderboardUsers() {
+  return Object.values(state.users)
+    .filter(u => u.role === "MEMBER")               // filter
+    .map(u => ({ ...u, level: computeLevel(u.xp) })) // derived fields
+    .sort((a, b) => {
+      if (b.xp !== a.xp) return b.xp - a.xp;       // sort by XP desc
+      return a.displayName.localeCompare(b.displayName);
+    });
+}
+```
+
+### 3.4 Role-based access (Officer vs. Member view toggling)
+
+**Prototype approach (no auth)**
+
+- A “Role Toggle” control switches the UI shell.
+- Store selected role in `sessionStorage` so reload keeps demo mode.
+- Hide/disable officer controls for members.
+
+**UI gating rules**
+
+- Officer-only:
+    - Create/edit events
+    - Start/stop token rotation
+    - Create/assign tasks
+    - Admin reset (optional)
+- Member-only:
+    - Attendance scan submission
+    - Personal task list
+    - Mascot view and “status”
+
+**Implementation pattern**
+
+```jsx
+function getSessionRole() {
+  return sessionStorage.getItem("orggotchi:demoRole") || "MEMBER";
+}
+
+function renderApp(state) {
+  const role = getSessionRole();
+  document.body.dataset.role = role; // used by CSS & conditional rendering
+
+  if (role === "OFFICER") renderOfficerDashboard(state);
+  else renderMemberDashboard(state);
+}
+```
+
+**CSS visibility (optional)**
+
+- Add role-specific wrappers:
+    - `.only-officer`, `.only-member`
+- Toggle with `body[data-role="OFFICER"] .only-officer { display:block }` etc.
+
+---
+
+## 4) UI/UX Component Map (Bootstrap + Pixel Art)
+
+### 4.1 Global layout
+
+**Bootstrap structure**
+
+- `container` or `container-fluid` main wrapper
+- Top navbar:
+    - App name + mascot icon
+    - Role toggle (Officer/Member)
+- 2-column layout (desktop), stacked (mobile):
+    - Left: dashboard cards
+    - Right: mascot + leaderboard
+
+**Recommended pages/views (single-page app with sections)**
+
+- `#view-officer-dashboard`
+- `#view-member-dashboard`
+- `#view-attendance-scan`
+- `#view-tasks`
+- `#view-leaderboard`
+
+Switch views by toggling `d-none` on sections.
+
+### 4.2 Dashboard components
+
+**Officer Dashboard (Bootstrap components)**
+
+- **Event Control Card** (`card`)
+    - Event selector (`select.form-select`)
+    - Token display (large text + monospace)
+    - Countdown (`progress` bar)
+    - Buttons: Start / Stop / End Event (`btn btn-success`, etc.)
+- **Task Management Card**
+    - Create task modal (`modal`)
+    - Task table (`table table-sm`)
+    - Assign dropdowns (`form-select form-select-sm`)
+
+**Member Dashboard**
+
+- **Attendance Scan Card**
+    - Token input (`input.form-control`)
+    - Submit button (`btn btn-primary`)
+    - Feedback alert (`alert alert-success|danger`)
+- **My Tasks Card**
+    - List group (`list-group`)
+    - Status badges (`badge bg-info|success`)
+- **XP + Level Card**
+    - XP progress (`progress`)
+    - Level label + next level threshold
+
+### 4.3 Mascot display area
+
+**Requirements**
+
+- Pixel-art mascot sprite shown prominently
+- Mood changes reflected visually:
+    - sprite changes by `mascot.mood`
+    - optional small animation via CSS (bounce, blink)
+
+**Implementation**
+
+- Use `<img>` with fixed-size container:
+    - `img-fluid` but clamp width/height (e.g., 160px)
+- Use CSS `image-rendering: pixelated;` for crisp scaling.
+
+```css
+.mascot-sprite {
+  width: 160px;
+  height: 160px;
+  image-rendering: pixelated;
+}
+```
+
+### 4.4 Pixel-art asset integration
+
+**Asset guidelines**
+
+- Use sprite sheets or individual PNGs.
+- Keep consistent:
+    - base size (e.g., 32x32 or 64x64)
+    - transparent background
+    - naming convention
+
+**Recommended file naming**
+
+- `assets/mascot/<species>/<mood>_<frame>.png`
+- Example:
+    - `assets/mascot/slime/happy_1.png`
+    - `assets/mascot/slime/sad_1.png`
+
+**Sprite selection mapping**
+
+```jsx
+function mascotSpritePath(mascot) {
+  return `assets/mascot/${mascot.species}/${mascot.mood.toLowerCase()}_1.png`;
+}
+```
+
+---
+
+## 5) Implementation Roadmap (Build Order)
+
+### Phase 0 — Project scaffolding
+
+1. Create folders:
+    - `/assets/mascot/`
+    - `/css/`
+    - `/js/`
+2. Add dependencies:
+    - Bootstrap CSS/JS (CDN)
+3. Create base files:
+    - `index.html`, `css/styles.css`, `js/app.js`
+
+### Phase 1 — Data model + persistence
+
+1. Define `createInitialState()`
+2. Implement `loadState()` and `saveState()`
+3. Create ID helpers:
+    - `createId("U")`, `createId("T")`, `createId("E")`, `createId("AL")`
+4. Seed demo data:
+    - a few users, one officer, sample tasks, one event
+
+**Deliverable:** Refresh-proof state loaded from `localStorage`.
+
+### Phase 2 — Core domain logic
+
+1. Implement XP and leveling:
+    - `awardXp(userId, amount, reason)`
+    - `computeLevel(xp)`
+2. Implement mascot functions:
+    - `feedMascot(user, amount)`
+    - `moodFromHunger(h)`
+    - optional `applyHungerDecay(user)`
+3. Implement task actions:
+    - `createTask(payload)`
+    - `assignTask(taskId, userId)`
+    - `completeTask(taskId)`
+4. Implement attendance actions:
+    - `createEvent(payload)`
+    - `startEvent(eventId)` / `endEvent(eventId)`
+    - `rotateTokenNow(eventId)`
+    - `validateAttendance(...)`
+    - `markAttendance(...)` (calls validate, awards XP, logs, feeds mascot)
+
+**Deliverable:** Logic testable from console before UI wiring.
+
+### Phase 3 — Rendering system (minimal SPA)
+
+1. Create `renderApp(state)` router:
+    - reads role + active view
+2. Build rendering functions:
+    - `renderOfficerDashboard(state)`
+    - `renderMemberDashboard(state)`
+    - `renderLeaderboard(state)`
+    - `renderMascot(state, userId)`
+3. Add event listeners (single binding on boot):
+    - on role toggle
+    - on attendance submit
+    - on task create/complete
+    - on event start/stop
+
+**Deliverable:** Clicking around updates UI consistently after every `saveState()`.
+
+### Phase 4 — TOTP UI + countdown polish
+
+1. Display current token and expiry time
+2. Add countdown progress bar:
+    - compute remaining ms
+    - update every 250ms via a lightweight timer (separate from 15s token rotation)
+3. Handle stop/resume cleanly:
+    - always clear intervals when switching role/view
+
+**Deliverable:** Token rotates every 15 seconds and member validation works.
+
+### Phase 5 — UI styling + pixel-art theme
+
+1. Add pixel-art friendly typography:
+    - optional Google Font (pixel style) or local font
+2. Apply consistent color palette (pastels)
+3. Use Bootstrap utilities for spacing and responsiveness
+4. Integrate mascot assets + mood-based sprites
+5. Add fun micro-interactions:
+    - success animations, subtle bounces
+
+**Deliverable:** “Fun, cutesy, pixel-art” look without breaking layout.
+
+### Phase 6 — QA checklist (prototype)
+
+- Data persists across reload
+- Duplicate attendance prevented
+- Officer controls hidden in Member mode
+- Leaderboard sorts correctly
+- `localStorage` reset button works (Officer-only)
+
+---
+
+## Appendix A — Suggested JS file structure
+
+- `js/app.js` (boot + wiring)
+- `js/state.js` (load/save + initial state)
+- `js/models.js` (schema helpers)
+- `js/actions.js` (mutations: attendance, tasks, xp)
+- `js/render.js` (DOM rendering)
+- `js/utils.js` (clamp, ids, time helpers)
+
+---
+
+## Appendix B — Minimal initial state generator (example)
+
+```jsx
+function createInitialState() {
+  const now = new Date().toISOString();
+  return {
+    meta: { schemaVersion: 1, createdAt: now, updatedAt: now },
+    users: {
+      "U-0001": {
+        id: "U-0001",
+        displayName: "A. Student",
+        role: "MEMBER",
+        xp: 0,
+        level: 1,
+        mascot: { species: "slime", mood: "NEUTRAL", hunger: 60, lastFedAt: now, spriteKey: "slime_neutral_1" },
+        attendanceHistory: []
+      },
+      "U-9999": {
+        id: "U-9999",
+        displayName: "Officer Demo",
+        role: "OFFICER",
+        xp: 0,
+        level: 1,
+        mascot: { species: "cat", mood: "NEUTRAL", hunger: 60, lastFedAt: now, spriteKey: "cat_neutral_1" },
+        attendanceHistory: []
+      }
+    },
+    tasks: {},
+    events: {},
+    attendanceLogs: []
+  };
+}
+```
